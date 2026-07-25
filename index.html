@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Model 3D Sistem WIM — Digitech Monitoring</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+  :root{
+    --navy:#1F3864;
+    --blue:#2E5FA3;
+    --lightblue:#D6E4F0;
+    --zebra:#F2F2F2;
+    --text:#1c2430;
+  }
+  *{box-sizing:border-box;}
+  html,body{
+    margin:0; padding:0; height:100%; overflow:hidden;
+    font-family:Arial, Helvetica, sans-serif;
+    background:linear-gradient(180deg,#0d1626 0%, #16233d 55%, #1c2c4a 100%);
+    color:var(--text);
+  }
+  #app{ position:relative; width:100%; height:100%; }
+  #canvas-holder{ position:absolute; inset:0; }
+  canvas{ display:block; touch-action:none; cursor:grab; }
+  canvas:active{ cursor:grabbing; }
+
+  /* Header */
+  #header{
+    position:absolute; top:0; left:0; right:0;
+    background:linear-gradient(90deg, var(--navy), var(--blue));
+    color:#fff; padding:14px 20px;
+    display:flex; align-items:center; justify-content:space-between;
+    box-shadow:0 2px 10px rgba(0,0,0,.35);
+    z-index:20;
+  }
+  #header h1{ font-size:16px; margin:0; font-weight:700; letter-spacing:.3px; }
+  #header p{ margin:2px 0 0; font-size:11.5px; color:var(--lightblue); font-weight:400; }
+  #header .badge{
+    font-size:10.5px; background:rgba(255,255,255,.15); border:1px solid rgba(255,255,255,.35);
+    padding:4px 10px; border-radius:20px; white-space:nowrap;
+  }
+
+  /* Left control panel */
+  #panel{
+    position:absolute; top:78px; left:16px; width:238px;
+    background:rgba(15,23,42,.88); backdrop-filter:blur(6px);
+    border:1px solid rgba(214,228,240,.18); border-radius:10px;
+    color:#fff; padding:14px 16px 16px; z-index:15;
+    max-height:calc(100% - 170px); overflow-y:auto;
+  }
+  #panel h2{
+    font-size:11px; text-transform:uppercase; letter-spacing:.6px;
+    color:var(--lightblue); margin:0 0 10px; border-bottom:1px solid rgba(214,228,240,.25); padding-bottom:6px;
+  }
+  .layer-item{ display:flex; align-items:center; gap:8px; padding:6px 0; font-size:12.5px; cursor:pointer; }
+  .layer-item input{ accent-color:var(--blue); width:15px; height:15px; cursor:pointer; }
+  .swatch{ width:11px; height:11px; border-radius:3px; flex-shrink:0; border:1px solid rgba(255,255,255,.4); }
+  .divider{ height:1px; background:rgba(214,228,240,.2); margin:10px 0; }
+  .btn{
+    width:100%; padding:9px 10px; margin-top:6px; border:none; border-radius:7px;
+    background:var(--blue); color:#fff; font-size:12.5px; font-weight:700; cursor:pointer;
+    letter-spacing:.2px; transition:background .15s;
+  }
+  .btn:hover{ background:#3a6db8; }
+  .btn.secondary{ background:rgba(255,255,255,.12); border:1px solid rgba(255,255,255,.25); }
+  .btn.secondary:hover{ background:rgba(255,255,255,.2); }
+  .btn.active{ background:var(--lightblue); color:var(--navy); }
+  .hint{ font-size:10.5px; color:#aebedc; margin-top:10px; line-height:1.5; }
+
+  /* Info panel (bottom right) */
+  #info{
+    position:absolute; right:16px; bottom:16px; width:300px;
+    background:rgba(255,255,255,.97); border-radius:10px;
+    box-shadow:0 8px 30px rgba(0,0,0,.35); overflow:hidden;
+    z-index:15; transform:translateY(140%); transition:transform .28s ease;
+    border:1px solid rgba(31,56,100,.15);
+  }
+  #info.show{ transform:translateY(0); }
+  #info-head{
+    background:var(--navy); color:#fff; padding:10px 14px;
+    display:flex; align-items:center; justify-content:space-between;
+  }
+  #info-head .tag{ font-size:9.5px; background:var(--blue); padding:2px 8px; border-radius:10px; margin-bottom:4px; display:inline-block; }
+  #info-head h3{ margin:0; font-size:14px; }
+  #info-close{ background:none; border:none; color:#fff; font-size:16px; cursor:pointer; opacity:.8; line-height:1; }
+  #info-close:hover{ opacity:1; }
+  #info-body{ padding:12px 14px 14px; font-size:12.5px; line-height:1.55; color:#333; }
+  #info-body .row{ display:flex; justify-content:space-between; padding:5px 0; border-bottom:1px dashed #e2e8f0; font-size:11.5px; }
+  #info-body .row span:first-child{ color:#64748b; }
+  #info-body .row span:last-child{ font-weight:700; color:var(--navy); }
+
+  /* Legend chips top-right */
+  #legend-toggle{
+    position:absolute; top:78px; right:16px; z-index:15;
+    background:rgba(15,23,42,.88); color:#fff; border:1px solid rgba(214,228,240,.18);
+    border-radius:8px; padding:8px 12px; font-size:11.5px; display:flex; gap:6px; align-items:center;
+  }
+  #legend-toggle b{ color:var(--lightblue); }
+
+  /* Footer */
+  #footer{
+    position:absolute; left:0; right:0; bottom:0;
+    background:rgba(15,23,42,.85); color:#cdd9ea;
+    text-align:center; font-size:10.5px; padding:7px 10px; letter-spacing:.3px;
+    z-index:15; border-top:1px solid rgba(214,228,240,.15);
+  }
+  #footer b{ color:#fff; }
+
+  #loading{
+    position:absolute; inset:0; background:#101b30; z-index:30;
+    display:flex; align-items:center; justify-content:center; flex-direction:column; color:#fff;
+  }
+  #loading .spin{
+    width:34px; height:34px; border-radius:50%;
+    border:3px solid rgba(214,228,240,.25); border-top-color:var(--lightblue);
+    animation:spin 0.9s linear infinite; margin-bottom:12px;
+  }
+  @keyframes spin{ to{ transform:rotate(360deg); } }
+
+  @media (max-width:640px){
+    #panel{ width:calc(100% - 32px); max-height:170px; }
+    #info{ width:calc(100% - 32px); right:16px; left:16px; }
+    #legend-toggle{ display:none; }
+    #header h1{ font-size:13.5px; }
+    #header p{ font-size:10px; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="loading"><div class="spin"></div>Menyiapkan model 3D WIM…</div>
+  <div id="canvas-holder"></div>
+
+  <div id="header">
+    <div>
+      <h1>Model 3D Sistem WIM (Weigh-in-Motion)</h1>
+      <p>Digitech Monitoring — PT Borneo Indobara · Geser untuk memutar, scroll untuk zoom</p>
+    </div>
+    <div class="badge" id="site-badge">Site: Umum / General Layout</div>
+  </div>
+
+  <div id="legend-toggle">🖱️ <b>Drag</b> = putar &nbsp;·&nbsp; <b>Scroll</b> = zoom &nbsp;·&nbsp; <b>Klik</b> komponen = detail</div>
+
+  <div id="panel">
+    <h2>Lapisan Komponen</h2>
+    <label class="layer-item"><input type="checkbox" data-layer="road" checked><span class="swatch" style="background:#4a4a4a"></span>Perkerasan Jalan</label>
+    <label class="layer-item"><input type="checkbox" data-layer="sensors" checked><span class="swatch" style="background:#2E5FA3"></span>Sensor Strip Bar (WIM)</label>
+    <label class="layer-item"><input type="checkbox" data-layer="loop" checked><span class="swatch" style="background:#D6C34A"></span>Loop Detector</label>
+    <label class="layer-item"><input type="checkbox" data-layer="conduit" checked><span class="swatch" style="background:#8a8f98"></span>Kabel Conduit</label>
+    <label class="layer-item"><input type="checkbox" data-layer="junction" checked><span class="swatch" style="background:#6b6b6b"></span>Junction Box</label>
+    <label class="layer-item"><input type="checkbox" data-layer="cabinet" checked><span class="swatch" style="background:#1F3864"></span>Kabinet Kontroler (RTU)</label>
+    <label class="layer-item"><input type="checkbox" data-layer="camera" checked><span class="swatch" style="background:#333"></span>Kamera ANPR (opsional)</label>
+
+    <div class="divider"></div>
+    <h2>Tampilan</h2>
+    <button class="btn" id="btn-explode">Tampilan Exploded (Bongkar Layer)</button>
+    <button class="btn secondary" id="btn-rotate">Auto-Rotate: OFF</button>
+    <button class="btn secondary" id="btn-reset">Reset Kamera</button>
+
+    <div class="hint">Tip: gunakan tampilan exploded untuk memperlihatkan posisi sensor strip yang tertanam di dalam slot perkerasan, lalu klik tiap komponen untuk melihat fungsinya.</div>
+  </div>
+
+  <div id="info">
+    <div id="info-head">
+      <div>
+        <span class="tag" id="info-tag">KOMPONEN</span>
+        <h3 id="info-title">-</h3>
+      </div>
+      <button id="info-close">✕</button>
+    </div>
+    <div id="info-body">
+      <p id="info-desc">-</p>
+      <div id="info-specs"></div>
+    </div>
+  </div>
+
+  <div id="footer"><b>Maintain. Monitor. Improve.</b> — Digitech Monitoring Team</div>
+</div>
+
+<script>
+(function(){
+  const holder = document.getElementById('canvas-holder');
+  let W = holder.clientWidth, H = holder.clientHeight;
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x101b30);
+  scene.fog = new THREE.Fog(0x101b30, 18, 45);
+
+  const camera = new THREE.PerspectiveCamera(42, W/H, 0.1, 200);
+
+  const renderer = new THREE.WebGLRenderer({ antialias:true, alpha:false });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+  renderer.setSize(W,H);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  holder.appendChild(renderer.domElement);
+
+  // ---------- Lighting ----------
+  const hemi = new THREE.HemisphereLight(0xbcd4f0, 0x1a2436, 0.65);
+  scene.add(hemi);
+  const dir = new THREE.DirectionalLight(0xffffff, 0.95);
+  dir.position.set(8, 14, 6);
+  dir.castShadow = true;
+  dir.shadow.mapSize.set(2048,2048);
+  dir.shadow.camera.left = -12; dir.shadow.camera.right = 12;
+  dir.shadow.camera.top = 12; dir.shadow.camera.bottom = -12;
+  dir.shadow.camera.far = 40;
+  scene.add(dir);
+  const fillLight = new THREE.DirectionalLight(0x8fb4e0, 0.35);
+  fillLight.position.set(-8, 6, -6);
+  scene.add(fillLight);
+
+  // ---------- Ground (soil/shoulder) ----------
+  const ground = new THREE.Mesh(
+    new THREE.CircleGeometry(20, 48),
+    new THREE.MeshStandardMaterial({ color:0x2b3448, roughness:1 })
+  );
+  ground.rotation.x = -Math.PI/2;
+  ground.position.y = -0.001;
+  ground.receiveShadow = true;
+  scene.add(ground);
+
+  // subtle grid ring for context
+  const grid = new THREE.GridHelper(20, 20, 0x33507a, 0x223252);
+  grid.position.y = 0.001;
+  grid.material.opacity = 0.35;
+  grid.material.transparent = true;
+  scene.add(grid);
+
+  // ---------- Groups for layering / explode ----------
+  const groups = {
+    road:   new THREE.Group(),
+    sensors:new THREE.Group(),
+    loop:   new THREE.Group(),
+    conduit:new THREE.Group(),
+    junction:new THREE.Group(),
+    cabinet:new THREE.Group(),
+    camera: new THREE.Group()
+  };
+  Object.values(groups).forEach(g=>scene.add(g));
+
+  const interactive = []; // meshes clickable, each has userData.info
+
+  function addLabelData(mesh, group, title, desc, specs){
+    mesh.userData.info = { group, title, desc, specs };
+    interactive.push(mesh);
+  }
+
+  // ---------- Road / Perkerasan ----------
+  const roadW = 6, roadL = 12, roadT = 0.4;
+  const roadMat = new THREE.MeshStandardMaterial({ color:0x3d3f45, roughness:0.95, metalness:0.02 });
+  const roadMesh = new THREE.Mesh(new THREE.BoxGeometry(roadW, roadT, roadL), roadMat);
+  roadMesh.position.y = -roadT/2;
+  roadMesh.receiveShadow = true;
+  roadMesh.castShadow = false;
+  groups.road.add(roadMesh);
+  addLabelData(roadMesh, 'road', 'Perkerasan Jalan (Pavement)',
+    'Lapisan aspal/beton pada jalur timbang tempat kendaraan melintas. Sensor WIM ditanam pada slot khusus di dalam perkerasan ini agar sejajar rata dengan permukaan jalan.',
+    [['Lebar jalur','6.0 m (indikatif)'],['Tebal perkerasan','0.4 m (indikatif)'],['Fungsi','Struktur dasar & dudukan sensor']]);
+
+  // lane edge lines
+  const laneMat = new THREE.MeshBasicMaterial({ color:0xd9dee6 });
+  [-roadW/2+0.15, roadW/2-0.15].forEach(x=>{
+    const line = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.02, roadL-0.4), laneMat);
+    line.position.set(x, 0.011, 0);
+    groups.road.add(line);
+  });
+  // dashed center-ish reference (not literal lane, just visual)
+  for(let z=-5; z<=5; z+=1.4){
+    const dash = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.02, 0.6), laneMat);
+    dash.position.set(0, 0.011, z);
+    groups.road.add(dash);
+  }
+
+  // recessed slot marks where sensors sit (visual guide, stays with road)
+  const slotMat = new THREE.MeshStandardMaterial({ color:0x2a2c31, roughness:1 });
+  const sensorZ = [-1.6, 1.6];
+  sensorZ.forEach(z=>{
+    const slot = new THREE.Mesh(new THREE.BoxGeometry(roadW-0.7, 0.03, 0.34), slotMat);
+    slot.position.set(0, 0.006, z);
+    groups.road.add(slot);
+  });
+
+  // ---------- Sensor strip bars (WIM sensors) ----------
+  const sensorBaseMat = new THREE.MeshStandardMaterial({ color:0x54585f, roughness:0.5, metalness:0.6 });
+  const sensorAccentMat = new THREE.MeshStandardMaterial({ color:0x2E5FA3, roughness:0.35, metalness:0.5, emissive:0x102a52, emissiveIntensity:0.25 });
+  const sensorStrips = [];
+  sensorZ.forEach((z, idx)=>{
+    const g = new THREE.Group();
+    const base = new THREE.Mesh(new THREE.BoxGeometry(roadW-0.7, 0.07, 0.3), sensorBaseMat);
+    base.castShadow = true;
+    g.add(base);
+    const accent = new THREE.Mesh(new THREE.BoxGeometry(roadW-0.7, 0.075, 0.06), sensorAccentMat);
+    accent.position.y = 0.001;
+    g.add(accent);
+    g.position.set(0, 0.035, z);
+    g.userData.baseY = 0.035;
+    groups.sensors.add(g);
+    sensorStrips.push(g);
+    addLabelData(base, 'sensor', `Sensor Strip WIM #${idx+1} (Quartz/Piezo Bar)`,
+      'Sensor beban dinamis yang mendeteksi gaya tekan tiap gandar (axle) kendaraan saat melintas dengan kecepatan jalan. Dipasang berpasangan agar sistem dapat menghitung kecepatan, jarak sumbu, dan estimasi berat per gandar secara real-time.',
+      [['Tipe','Quartz / Piezoelectric strip'],['Posisi','Melintang, tertanam rata perkerasan'],['Data ke','Kabinet kontroler → WIM Web Apps']]);
+  });
+
+  // ---------- Loop detector ----------
+  const loopMat = new THREE.LineBasicMaterial({ color:0xD6C34A, linewidth:2 });
+  const loopShape = [
+    [-2.1,-0.55],[2.1,-0.55],[2.1,0.55],[-2.1,0.55],[-2.1,-0.55]
+  ];
+  const loopPts = loopShape.map(p=>new THREE.Vector3(p[0], 0.045, p[1]));
+  const loopGeo = new THREE.BufferGeometry().setFromPoints(loopPts);
+  const loopLine = new THREE.Line(loopGeo, loopMat);
+  const loopGroupInner = new THREE.Group();
+  loopGroupInner.add(loopLine);
+  loopGroupInner.position.y = 0;
+  loopGroupInner.userData.baseY = 0;
+  groups.loop.add(loopGroupInner);
+  // invisible thicker mesh for easier click
+  const loopHit = new THREE.Mesh(new THREE.BoxGeometry(4.3, 0.03, 1.2), new THREE.MeshBasicMaterial({ visible:false }));
+  loopHit.position.y = 0.045;
+  loopGroupInner.add(loopHit);
+  addLabelData(loopHit, 'loop', 'Loop Detector (Induction Loop)',
+    'Kumparan kawat induksi tertanam di antara sensor strip, berfungsi mendeteksi kehadiran, panjang, dan jumlah sumbu kendaraan. Data ini membantu klasifikasi jenis kendaraan pada sistem WIM.',
+    [['Tipe','Induction loop coil'],['Posisi','Di antara 2 sensor strip'],['Fungsi','Deteksi kehadiran & klasifikasi kendaraan']]);
+
+  // ---------- Junction box ----------
+  const jbBodyMat = new THREE.MeshStandardMaterial({ color:0x6b6f76, roughness:0.5, metalness:0.5 });
+  const jbLidMat = new THREE.MeshStandardMaterial({ color:0x1F3864, roughness:0.4, metalness:0.4 });
+  const jbGroup = new THREE.Group();
+  const jbBody = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.5, 0.55), jbBodyMat);
+  jbBody.position.y = 0.25;
+  jbBody.castShadow = true;
+  jbGroup.add(jbBody);
+  const jbLid = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.06, 0.62), jbLidMat);
+  jbLid.position.y = 0.53;
+  jbLid.castShadow = true;
+  jbGroup.add(jbLid);
+  jbGroup.position.set(roadW/2 + 0.6, 0, 0);
+  jbGroup.userData.baseY = 0;
+  jbGroup.userData.baseX = roadW/2 + 0.6;
+  groups.junction.add(jbGroup);
+  addLabelData(jbBody, 'junction', 'Junction Box',
+    'Kotak sambungan kabel dari sensor strip dan loop detector, melindungi titik sambungan dari air, debu, dan gangguan mekanis sebelum sinyal diteruskan ke kabinet kontroler.',
+    [['Lokasi','Tepi jalur, dekat sensor'],['Fungsi','Terminasi & pelindung sambungan kabel'],['Material','Metal / komposit tahan cuaca']]);
+
+  // ---------- Conduit (cable path) ----------
+  const conduitMat = new THREE.MeshStandardMaterial({ color:0x8a8f98, roughness:0.6, metalness:0.3 });
+  function makeConduitSegment(p1, p2, group){
+    const dir = new THREE.Vector3().subVectors(p2,p1);
+    const len = dir.length();
+    const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.045,0.045,len,10), conduitMat);
+    cyl.castShadow = true;
+    const mid = new THREE.Vector3().addVectors(p1,p2).multiplyScalar(0.5);
+    cyl.position.copy(mid);
+    cyl.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), dir.clone().normalize());
+    group.add(cyl);
+    return cyl;
+  }
+  const conduitSegs = [];
+  sensorZ.forEach(z=>{
+    const seg = makeConduitSegment(
+      new THREE.Vector3(roadW/2-0.3, 0.05, z),
+      new THREE.Vector3(roadW/2+0.6, 0.05, 0),
+      groups.conduit
+    );
+    conduitSegs.push(seg);
+  });
+  const cabinetPos = new THREE.Vector3(roadW/2 + 2.6, 0.05, 2.6);
+  const seg2 = makeConduitSegment(
+    new THREE.Vector3(roadW/2+0.6, 0.05, 0),
+    cabinetPos,
+    groups.conduit
+  );
+  conduitSegs.push(seg2);
+  conduitSegs.forEach(s=>{
+    addLabelData(s, 'conduit', 'Kabel Conduit',
+      'Jalur pelindung kabel sinyal dari sensor strip dan junction box menuju kabinet kontroler, ditanam di bawah bahu jalan agar aman dari beban lalu lintas.',
+      [['Isi','Kabel sinyal sensor & loop'],['Fungsi','Melindungi kabel dari tekanan & cuaca']]);
+  });
+
+  // ---------- Control cabinet (RTU) ----------
+  const cabGroup = new THREE.Group();
+  const cabBodyMat = new THREE.MeshStandardMaterial({ color:0x1F3864, roughness:0.45, metalness:0.35 });
+  const cabAccentMat = new THREE.MeshStandardMaterial({ color:0x2E5FA3, roughness:0.4, metalness:0.3 });
+  const cabDetailMat = new THREE.MeshStandardMaterial({ color:0xD6E4F0, roughness:0.5 });
+
+  const cabBase = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.12, 0.7), new THREE.MeshStandardMaterial({ color:0x555555 }));
+  cabBase.position.y = 0.06;
+  cabGroup.add(cabBase);
+
+  const cabBody = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.5, 0.55), cabBodyMat);
+  cabBody.position.y = 0.12 + 0.75;
+  cabBody.castShadow = true;
+  cabGroup.add(cabBody);
+
+  const cabDoorAccent = new THREE.Mesh(new THREE.BoxGeometry(0.55, 1.2, 0.02), cabAccentMat);
+  cabDoorAccent.position.set(0, 0.12+0.78, 0.285);
+  cabGroup.add(cabDoorAccent);
+
+  for(let i=0;i<3;i++){
+    const vent = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.03, 0.03), cabDetailMat);
+    vent.position.set(0, 0.12+1.25 - i*0.08, 0.3);
+    cabGroup.add(vent);
+  }
+  const cabLabel = new THREE.Mesh(new THREE.BoxGeometry(0.3,0.16,0.02), cabDetailMat);
+  cabLabel.position.set(0, 0.12+0.35, 0.3);
+  cabGroup.add(cabLabel);
+
+  cabGroup.position.copy(cabinetPos);
+  cabGroup.position.y = 0;
+  cabGroup.userData.baseX = cabGroup.position.x;
+  cabGroup.userData.baseZ = cabGroup.position.z;
+  groups.cabinet.add(cabGroup);
+  addLabelData(cabBody, 'cabinet', 'Kabinet Kontroler WIM (RTU)',
+    'Berisi unit pemroses sinyal sensor (RTU/DAU), catu daya, dan modul komunikasi data. Hasil pengukuran berat, kecepatan, dan klasifikasi kendaraan dikirim dari sini ke sistem monitoring seperti WIM Web Apps.',
+    [['Isi','RTU, power supply, modul komunikasi'],['Output','Data berat, kecepatan, klasifikasi'],['Terhubung ke','WIM Web Apps / server pusat']]);
+
+  // ---------- ANPR camera (optional support device) ----------
+  const camGroup = new THREE.Group();
+  const poleMat = new THREE.MeshStandardMaterial({ color:0x40454c, roughness:0.5, metalness:0.5 });
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.06,2.8,10), poleMat);
+  pole.position.y = 1.4;
+  pole.castShadow = true;
+  camGroup.add(pole);
+  const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.035,0.035,0.9,8), poleMat);
+  arm.rotation.z = Math.PI/2;
+  arm.position.set(-0.45, 2.7, 0);
+  camGroup.add(arm);
+  const camBody = new THREE.Mesh(new THREE.BoxGeometry(0.28,0.16,0.16), new THREE.MeshStandardMaterial({ color:0x22262d, roughness:0.4 }));
+  camBody.position.set(-0.85, 2.7, 0);
+  camBody.castShadow = true;
+  camGroup.add(camBody);
+  const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.05,0.06,12), new THREE.MeshStandardMaterial({ color:0x0a0f1a, metalness:0.8, roughness:0.2 }));
+  lens.rotation.z = Math.PI/2;
+  lens.position.set(-1.0, 2.7, 0);
+  camGroup.add(lens);
+  camGroup.position.set(-roadW/2-0.9, 0, -1.6);
+  camGroup.userData.baseX = camGroup.position.x;
+  groups.camera.add(camGroup);
+  addLabelData(camBody, 'camera', 'Kamera ANPR (Opsional)',
+    'Kamera pengenal plat nomor otomatis (Automatic Number Plate Recognition) yang mengidentifikasi kendaraan saat melintasi jalur timbang, sehingga data berat dapat dikaitkan langsung dengan nomor kendaraan.',
+    [['Fungsi','Identifikasi plat nomor kendaraan'],['Sifat','Perangkat pendukung (opsional)'],['Integrasi','Terhubung ke sistem WIM / basis data kendaraan']]);
+
+  // ---------- Camera controls (custom orbit/drag) ----------
+  const target = new THREE.Vector3(0.6, 0.3, 0);
+  let radius = 11, theta = Math.PI*0.28, phi = Math.PI*0.36;
+  const minPhi = 0.15, maxPhi = Math.PI/2 - 0.05;
+  const minR = 4, maxR = 22;
+
+  function updateCamera(){
+    const sinPhi = Math.sin(phi);
+    camera.position.x = target.x + radius * sinPhi * Math.sin(theta);
+    camera.position.y = target.y + radius * Math.cos(phi);
+    camera.position.z = target.z + radius * sinPhi * Math.cos(theta);
+    camera.lookAt(target);
+  }
+  updateCamera();
+
+  let isDown = false, lastX=0, lastY=0;
+  let autoRotate = false;
+
+  function pointerDown(x,y){ isDown = true; lastX = x; lastY = y; }
+  function pointerMove(x,y){
+    if(!isDown) return;
+    const dx = x - lastX, dy = y - lastY;
+    theta -= dx * 0.0065;
+    phi -= dy * 0.0065;
+    phi = Math.max(minPhi, Math.min(maxPhi, phi));
+    lastX = x; lastY = y;
+    updateCamera();
+  }
+  function pointerUp(){ isDown = false; }
+
+  const dom = renderer.domElement;
+  dom.addEventListener('mousedown', e=>pointerDown(e.clientX, e.clientY));
+  window.addEventListener('mousemove', e=>pointerMove(e.clientX, e.clientY));
+  window.addEventListener('mouseup', pointerUp);
+
+  dom.addEventListener('touchstart', e=>{
+    if(e.touches.length===1){ pointerDown(e.touches[0].clientX, e.touches[0].clientY); }
+  }, {passive:true});
+  dom.addEventListener('touchmove', e=>{
+    if(e.touches.length===1){ pointerMove(e.touches[0].clientX, e.touches[0].clientY); e.preventDefault(); }
+  }, {passive:false});
+  window.addEventListener('touchend', pointerUp);
+
+  dom.addEventListener('wheel', e=>{
+    e.preventDefault();
+    radius += e.deltaY * 0.01;
+    radius = Math.max(minR, Math.min(maxR, radius));
+    updateCamera();
+  }, {passive:false});
+
+  // click to select (distinguish from drag)
+  let downX=0, downY=0;
+  dom.addEventListener('mousedown', e=>{ downX=e.clientX; downY=e.clientY; });
+  dom.addEventListener('mouseup', e=>{
+    const dist = Math.hypot(e.clientX-downX, e.clientY-downY);
+    if(dist < 4) handlePick(e.clientX, e.clientY);
+  });
+  dom.addEventListener('touchend', e=>{
+    if(e.changedTouches && e.changedTouches.length){
+      handlePick(e.changedTouches[0].clientX, e.changedTouches[0].clientY);
+    }
+  });
+
+  const raycaster = new THREE.Raycaster();
+  const mouseV = new THREE.Vector2();
+  function handlePick(clientX, clientY){
+    const rect = dom.getBoundingClientRect();
+    mouseV.x = ((clientX-rect.left)/rect.width)*2 - 1;
+    mouseV.y = -((clientY-rect.top)/rect.height)*2 + 1;
+    raycaster.setFromCamera(mouseV, camera);
+    const hits = raycaster.intersectObjects(interactive, false);
+    if(hits.length){
+      showInfo(hits[0].object.userData.info);
+    }
+  }
+
+  // ---------- Info panel ----------
+  const infoPanel = document.getElementById('info');
+  const infoTitle = document.getElementById('info-title');
+  const infoDesc = document.getElementById('info-desc');
+  const infoSpecs = document.getElementById('info-specs');
+  const infoTag = document.getElementById('info-tag');
+  function showInfo(data){
+    infoTitle.textContent = data.title;
+    infoDesc.textContent = data.desc;
+    infoTag.textContent = 'KOMPONEN WIM';
+    infoSpecs.innerHTML = data.specs.map(s=>`<div class="row"><span>${s[0]}</span><span>${s[1]}</span></div>`).join('');
+    infoPanel.classList.add('show');
+  }
+  document.getElementById('info-close').addEventListener('click', ()=> infoPanel.classList.remove('show'));
+
+  // ---------- Layer toggle checkboxes ----------
+  document.querySelectorAll('.layer-item input').forEach(cb=>{
+    cb.addEventListener('change', ()=>{
+      groups[cb.dataset.layer].visible = cb.checked;
+    });
+  });
+
+  // ---------- Explode toggle ----------
+  let exploded = false;
+  const btnExplode = document.getElementById('btn-explode');
+  btnExplode.addEventListener('click', ()=>{
+    exploded = !exploded;
+    btnExplode.textContent = exploded ? 'Kembali ke Tampilan Normal' : 'Tampilan Exploded (Bongkar Layer)';
+    btnExplode.classList.toggle('active', exploded);
+  });
+
+  // ---------- Auto rotate ----------
+  const btnRotate = document.getElementById('btn-rotate');
+  btnRotate.addEventListener('click', ()=>{
+    autoRotate = !autoRotate;
+    btnRotate.textContent = 'Auto-Rotate: ' + (autoRotate ? 'ON' : 'OFF');
+    btnRotate.classList.toggle('active', autoRotate);
+  });
+
+  // ---------- Reset camera ----------
+  document.getElementById('btn-reset').addEventListener('click', ()=>{
+    radius = 11; theta = Math.PI*0.28; phi = Math.PI*0.36;
+    updateCamera();
+  });
+
+  // ---------- Animate ----------
+  function lerp(a,b,t){ return a+(b-a)*t; }
+  function animate(){
+    requestAnimationFrame(animate);
+
+    if(autoRotate && !isDown){
+      theta += 0.0028;
+      updateCamera();
+    }
+
+    // explode animation
+    const eT = exploded ? 1 : 0;
+    sensorStrips.forEach((g, i)=>{
+      const targetY = g.userData.baseY + (exploded ? 1.1 + i*0.35 : 0);
+      g.position.y = lerp(g.position.y, targetY, 0.12);
+    });
+    const loopTargetY = exploded ? 0.7 : 0;
+    loopGroupInner.position.y = lerp(loopGroupInner.position.y, loopTargetY, 0.12);
+
+    const jbTargetX = jbGroup.userData.baseX + (exploded ? 0.9 : 0);
+    jbGroup.position.x = lerp(jbGroup.position.x, jbTargetX, 0.12);
+    const jbTargetY = exploded ? 0.35 : 0;
+    jbGroup.position.y = lerp(jbGroup.position.y, jbTargetY, 0.12);
+
+    groups.conduit.visible = groups.conduit.visible; // no-op keep state
+    conduitSegs.forEach(s=>{ s.material.opacity = 1; });
+    groups.conduit.children.forEach(c=>{
+      c.material.transparent = true;
+      c.material.opacity = lerp(c.material.opacity ?? 1, exploded ? 0.35 : 1, 0.15);
+    });
+
+    renderer.render(scene, camera);
+  }
+
+  // ---------- Resize ----------
+  window.addEventListener('resize', ()=>{
+    W = holder.clientWidth; H = holder.clientHeight;
+    camera.aspect = W/H;
+    camera.updateProjectionMatrix();
+    renderer.setSize(W,H);
+  });
+
+  document.getElementById('loading').style.display = 'none';
+  animate();
+})();
+</script>
+</body>
+</html>
